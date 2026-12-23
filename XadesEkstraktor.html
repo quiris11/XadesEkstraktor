@@ -1,196 +1,267 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uJJHhVHmUi1D8TA0kVpLlnUG/MSH2rGp1sG1XCaotdg='; style-src 'sha256-Byx82OeEYNLlnavcjUOq9ON9ioDfLkpulE9VNfe9kxk='; img-src blob: data: 'self'; connect-src 'none'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mzz5GZ+S2srnAOZfM8pLZDX+jNiGyA9MUMXuZAHe+1Q='; style-src 'sha256-VmIo5KjzeUHqH5LofZdIrwB+Gl7w/OUClgXini7eU3E='; img-src blob: data: 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ekstraktor załączników (Otaczający XAdES oraz ePismo ePUAP)</title>
   <style>
+    /* Wygląd wspólny z WizualizatorEML */
     :root {
-      --bg: #f4f7f2;
-      --panel: #ffffff;
-      --ink: #1e2a1f;
-      --muted: #5a6b5a;
-      --accent: #2f7a48;
-      --accent-2: #c5e0cd;
-      --border: #d5e3d5;
-      --warn: #8f5f00;
-      --ok: #1f6e3a;
+      color-scheme: light dark;
+      --bg: #eceef2; --panel: #ffffff; --ink: #23252e; --muted: #4b4f5b; --subtle: #686d7a;
+      --main: #3a3d48; --main-h: #23252e; --red: #c81c22; --soft: #f5f6f8;
+      --border: #cfd2da; --border-lt: #e4e6eb; --hover-line: #9a9fac; --focus: #7c93c9;
+      --overlay: rgba(255, 255, 255, .92);
+      --warn-bg: #fffbeb; --warn-line: #fde68a; --warn-ink: #78350f;
+      --err-bg: #fef2f2; --err-line: #f3b4b4; --err-ink: #991b1b;
+      --radius: 10px;
     }
-    * { box-sizing: border-box; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #15161b; --panel: #202229; --ink: #e8eaf0; --muted: #bcc0cb; --subtle: #a0a5b2;
+        --main: #565c70; --main-h: #686f86; --red: #dc3a40; --soft: #292c35;
+        --border: #444854; --border-lt: #353842; --hover-line: #747a89; --focus: #8fa6dc;
+        --overlay: rgba(32, 34, 41, .94);
+        --warn-bg: #352c14; --warn-line: #75602a; --warn-ink: #f3d58e;
+        --err-bg: #3c1f21; --err-line: #83393d; --err-ink: #f7b7b7;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
     body {
-      margin: 0;
-      font-family: "Avenir Next", "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
       color: var(--ink);
-      background:
-        radial-gradient(circle at 10% 10%, #e6f2e8 0%, transparent 45%),
-        radial-gradient(circle at 90% 85%, #e9f5ee 0%, transparent 40%),
-        var(--bg);
+      background: var(--bg);
       min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    code {
-      word-wrap: break-word;
-      display:block;
-      max-width: 300px
-    }
-    .wrap {
-      max-width: 980px;
-      margin: 32px auto;
-      padding: 0 16px;
-    }
+    .wrap { max-width: 940px; margin: 24px auto; padding: 0 20px 40px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(25, 60, 35, 0.08);
-      overflow: hidden;
+      border-top: 3px solid var(--red);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.05);
     }
-    .head {
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--border);
-      background: linear-gradient(135deg, #f0f8f3 0%, #ffffff 75%);
-    }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 1.35rem;
-      letter-spacing: 0.2px;
-    }
-    .sub {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-    .body {
-      padding: 22px 24px;
-      display: grid;
-      gap: 14px;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-    input[type="file"] {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px;
-      background: #fff;
-      max-width: 100%;
-    }
-    button {
-      border: 1px solid #26663d;
-      background: var(--accent);
-      color: #fff;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    .hint {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-    .status {
-      border: 1px dashed var(--border);
-      background: #fbfefb;
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 0.92rem;
-      white-space: pre-wrap;
-    }
-    .results {
-      margin-top: 4px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .results table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.92rem;
-    }
-    .results th, .results td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: top;
-    }
-    .results tr:last-child td { border-bottom: 0; }
-    .pill {
+
+    /* Przyciski */
+    button, .btn {
       display: inline-block;
-      border: 1px solid var(--accent-2);
-      background: #f3fbf6;
-      color: var(--ok);
-      border-radius: 999px;
-      padding: 3px 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 6px 13px;
+      font-family: inherit;
+      font-size: 0.845rem;
+      font-weight: 500;
+      line-height: 1.4;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s;
     }
-    .warn { color: var(--warn); }
-    .small { font-size: 0.82rem; color: var(--muted); }
-    .footer {
-      padding: 12px 24px 18px;
-      color: var(--muted);
-      font-size: 0.83rem;
-      border-top: 1px solid var(--border);
-      background: #fcfffc;
+    button:hover, .btn:hover { background: var(--soft); border-color: var(--hover-line); }
+    .primary { background: var(--main); border-color: var(--main-h); color: #fff; }
+    .primary:hover, .drop-zone:hover .primary { background: var(--main-h); }
+    button:focus-visible, summary:focus-visible, .drop-zone:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    /* Pasek na górze */
+    .toolbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border-lt);
+      border-radius: var(--radius) var(--radius) 0 0;
     }
-    .warn-banner {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      background: #fff8e6;
-      border: 1px solid #f0c040;
-      border-radius: 10px;
+    .toolbar h1 { font-size: 1.05rem; font-weight: 600; }
+    .spacer { flex: 1; }
+    .help { position: relative; }
+    .help summary { list-style: none; user-select: none; }
+    .help summary::-webkit-details-marker { display: none; }
+    .help-panel {
+      position: absolute; right: 0; top: calc(100% + 6px);
+      width: min(370px, calc(100vw - 60px));
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 6px 20px rgba(0,0,0,.14);
+      padding: 14px 18px 10px;
+      font-size: 0.845rem;
+      line-height: 1.6;
+    }
+    .help-panel ul { padding-left: 18px; }
+    .help-panel li { margin-bottom: 5px; }
+
+    /* Wybór pliku */
+    .drop-zone {
+      display: block;
+      margin: 24px 24px 0;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--soft);
+    }
+    .drop-zone:hover { border-color: var(--main); }
+    .drop-zone > span:first-of-type { display: block; font-weight: 500; margin-bottom: 14px; }
+    #fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .private { padding: 12px 24px 20px; text-align: center; font-size: 0.845rem; color: var(--subtle); }
+    .drop-overlay {
+      display: none;
+      position: fixed; inset: 14px; z-index: 200;
+      align-items: center; justify-content: center;
+      border: 3px dashed var(--red);
+      border-radius: 16px;
+      background: var(--overlay);
+      font-size: 1.2rem; font-weight: 600;
+      pointer-events: none;
+    }
+    .drop-overlay.visible { display: flex; }
+
+    /* Komunikaty */
+    .note {
+      border: 1px solid; border-radius: var(--radius);
       padding: 10px 14px;
-      font-size: 0.88rem;
-      color: #7a5000;
-      margin: 0;
+      font-size: 0.845rem; line-height: 1.6;
+      overflow-wrap: anywhere;
     }
-    .warn-banner::before { content: "⚠️"; flex-shrink: 0; }
-    @media (max-width: 640px) {
-      .head, .body, .footer { padding-left: 14px; padding-right: 14px; }
-      h1 { font-size: 1.1rem; }
+    .note strong { display: block; }
+    .info { background: var(--soft); border-color: var(--border-lt); color: var(--muted); }
+    .warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+    .err { background: var(--err-bg); border-color: var(--err-line); color: var(--err-ink); }
+    #status { margin: 20px 24px 0; }
+
+    /* Załączniki */
+    .result { padding: 20px 24px 24px; }
+    #sourceName { font-size: 1.4rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+    .att-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin: 14px 0 8px; }
+    .att-head h3 { font-size: 0.95rem; font-weight: 600; }
+    .att-list { list-style: none; border: 1px solid var(--border-lt); border-radius: var(--radius); }
+    .att-list li { padding: 10px 12px; border-bottom: 1px solid var(--border-lt); }
+    .att-list li:last-child { border-bottom: 0; }
+    .att-row { display: flex; align-items: center; gap: 12px; }
+    .att-type {
+      flex: 0 0 44px;
+      padding: 6px 0;
+      border-radius: 6px;
+      background: #686d7a;
+      color: #fff;
+      font-size: 0.66rem; font-weight: 700;
+      text-align: center;
     }
-  </style>
+    .att-type.pdf { background: #b91c1c; }
+    .att-type.doc { background: #1d4ed8; }
+    .att-type.sheet { background: #15803d; }
+    .att-type.image { background: #7e3aa8; }
+    .att-type.mail { background: #3a3d48; }
+    .att-info { flex: 1; min-width: 0; }
+    .att-name { font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; }
+    .att-meta { font-size: 0.79rem; color: var(--subtle); overflow-wrap: anywhere; }
+    .att-meta summary { cursor: pointer; width: fit-content; }
+    .att-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .att-list .note { margin-top: 8px; }
+    .caution { margin-top: 10px; font-size: 0.79rem; color: var(--subtle); }
+
+    /* Podgląd obrazu */
+    #imgDialog {
+      margin: auto;
+      max-width: 94vw; max-height: 94vh;
+      border: 0; border-radius: var(--radius);
+      padding: 14px;
+      background: var(--panel); color: var(--ink);
+    }
+    #imgDialog::backdrop { background: rgba(20,21,28,.72); }
+    #imgDialog img { display: block; max-width: 100%; max-height: calc(94vh - 90px); margin: 0 auto; }
+    .img-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    #imgName { flex: 1; font-weight: 500; overflow-wrap: anywhere; }
+
+    @media (max-width: 600px) {
+      .wrap { margin: 0 auto; padding: 0; }
+      .card { border-left: 0; border-right: 0; border-radius: 0; }
+      .toolbar { padding: 8px 14px; gap: 6px; border-radius: 0; }
+      .toolbar h1 { font-size: 0.95rem; }
+      .toolbar button, .toolbar .btn { padding: 5px 10px; font-size: 0.8rem; }
+      .drop-zone { margin: 14px 14px 0; }
+      #status { margin: 14px 14px 0; }
+      .result { padding: 16px 14px 20px; }
+      #sourceName { font-size: 1.2rem; }
+      .att-row { flex-wrap: wrap; }
+      .att-info { flex: 1 1 calc(100% - 56px); }
+      .att-actions { flex: 1 1 100%; }
+    }
+  
+</style>
 </head>
 <body>
-  <div class="wrap">
+  <main class="wrap">
     <div class="card">
-      <div class="head">
-        <h1>Ekstraktor załączników z pliku XAdES lub z ePisma ePUAP</h1>
-        <p class="sub">Narzędzie działa w przeglądarce i wyodrębnia podpisane dane z plików XML lub XAdES. Obsługiwany jest jedynie format „XAdES Otaczający” (ang. <i>enveloping</i>).</p>
+      <div class="toolbar">
+        <h1>Ekstraktor załączników</h1>
+        <span class="spacer"></span>
+        <button id="openOtherBtn" type="button" title="Możesz też upuścić plik w dowolnym miejscu strony" hidden>Otwórz inny</button>
+        <details class="help">
+          <summary class="btn">Pomoc</summary>
+          <div class="help-panel">
+            <ul>
+              <li><strong>Obsługiwane pliki</strong> – pisma ePUAP z załącznikami oraz podpisy XAdES, które mają podpisany plik w środku („otaczające”, ang. <i>enveloping</i>).</li>
+              <li><strong>Inne pismo</strong> – kliknij „Otwórz inny” albo upuść plik w dowolnym miejscu strony.</li>
+              <li><strong>Błędna końcówka</strong> – program sprawdza zawartość i poprawia końcówkę, gdy nadawca podał złą.</li>
+              <li><strong>Podpis</strong> – program nie sprawdza, czy jest ważny.</li>
+            </ul>
+          </div>
+        </details>
       </div>
 
-      <div class="body">
-        <div class="row">
-          <input id="fileInput" type="file" accept=".xml,.xades,text/xml,application/xml">
-          <button id="extractBtn" disabled>Wyodrębnij</button>
-        </div>
-        <div class="warn-banner">
-          Nie otwieraj wyodrębnionych plików z niezaufanych źródeł &mdash; mogą zawierać złośliwy kod (.html, .svg, .js, .exe, .wasm).
-        </div>
-        <div class="hint">
-          Wybierz plik XAdES lub XML. Wyodrębnione pliki są trzymane w pamięci i przetwarzane lokalnie.
-        </div>
-        <div id="status" class="status">Wybierz plik, aby rozpocząć.</div>
-        <div id="results" class="results" hidden></div>
+      <div id="status" class="note info" role="status" hidden></div>
+
+      <div id="emptyView">
+        <label class="drop-zone">
+          <input id="fileInput" type="file" accept=".xml,.xades,.sig,text/xml,application/xml">
+          <span>Przeciągnij tutaj podpisane pismo .xml lub .xades</span>
+          <span class="btn primary">Wybierz plik</span>
+        </label>
+        <p class="private">Plik nie opuszcza Twojego komputera.</p>
       </div>
+
+      <section id="resultView" class="result" hidden>
+        <h2 id="sourceName"></h2>
+        <div class="att-head">
+          <h3 id="attTitle"></h3>
+          <button id="allBtn" type="button">Pobierz wszystkie (.zip)</button>
+        </div>
+        <ul id="results" class="att-list"></ul>
+        <p class="caution">Otwieraj tylko pliki od nadawców, którym ufasz. Program nie sprawdza ważności podpisu.</p>
+      </section>
     </div>
-  </div>
+  </main>
+
+  <div id="dropOverlay" class="drop-overlay">Upuść plik, aby go otworzyć</div>
+
+  <dialog id="imgDialog" aria-labelledby="imgName">
+    <div class="img-bar">
+      <span id="imgName"></span>
+      <button id="imgDownloadBtn" type="button">Pobierz</button>
+      <button id="imgCloseBtn" type="button">Zamknij</button>
+    </div>
+    <img id="imgView" alt="">
+    <div id="imgError" class="note warn" hidden>Nie udało się pokazać podglądu. Plik może być uszkodzony, ale nadal można go pobrać.</div>
+  </dialog>
 
   <script>
     const NS_DS = "http://www.w3.org/2000/09/xmldsig#";
+    const NS_STR = "http://crd.gov.pl/xml/schematy/struktura/2009/11/16/";
+    const B64_TRANSFORM = NS_DS + "base64";
     const XADES_NS_LIST = [
       "http://uri.etsi.org/01903/v1.3.2#",
       "http://uri.etsi.org/01903/v1.4.1#",
       "http://uri.etsi.org/01903/v1.1.1#"
     ];
+    const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
     const MIME_TO_EXT = {
       "application/pdf": ".pdf",
@@ -262,19 +333,21 @@
       "application/pkcs7-signature": ".p7s",
       "application/x-pkcs7-signature": ".p7s",
       "application/vnd.ms-xpsdocument": ".xps",
-      "application/oxps": ".xps"
+      "application/oxps": ".xps",
+      "application/javascript": ".js",
+      "text/javascript": ".js",
+      "text/markdown": ".md",
+      "message/rfc822": ".eml"
     };
 
     const MAGIC_TABLE = [
-      [hex("%PDF"), ".pdf", "PDF document"],
+      [ascii("%PDF"), ".pdf", "PDF document"],
       [hex("89504E470D0A1A0A"), ".png", "PNG image"],
       [hex("FFD8FF"), ".jpg", "JPEG image"],
       [ascii("GIF87a"), ".gif", "GIF87 image"],
       [ascii("GIF89a"), ".gif", "GIF89 image"],
       [hex("49492A00"), ".tiff", "TIFF image (LE)"],
       [hex("4D4D002A"), ".tiff", "TIFF image (BE)"],
-      [ascii("BM"), ".bmp", "BMP image"],
-      [ascii("RIFF"), ".webp", "WebP image (RIFF)"],
       [hex("00000100"), ".ico", "ICO icon"],
       [ascii("8BPS"), ".psd", "Photoshop PSD"],
       [ascii("fLaC"), ".flac", "FLAC audio"],
@@ -284,9 +357,6 @@
       [hex("FFF3"), ".mp3", "MP3 audio"],
       [hex("FFF2"), ".mp3", "MP3 audio"],
       [hex("1A45DFA3"), ".mkv", "Matroska/MKV"],
-      [hex("00000018667479706D703432"), ".mp4", "MP4 video"],
-      [hex("000000186674797069736F6D"), ".mp4", "MP4 video"],
-      [hex("504B0304"), ".zip", "ZIP archive"],
       [hex("1F8B"), ".gz", "GZIP compressed"],
       [ascii("BZh"), ".bz2", "BZIP2 compressed"],
       [hex("377ABCAF271C"), ".7z", "7-Zip archive"],
@@ -294,7 +364,6 @@
       [hex("526172211A070100"), ".rar", "RAR v5"],
       [hex("FD377A585A00"), ".xz", "XZ compressed"],
       [ascii("LZIP"), ".lz", "LZIP compressed"],
-      [hex("D0CF11E0A1B11AE1"), ".doc", "MS Office legacy (OLE2)"],
       [ascii("{\\rtf"), ".rtf", "Rich Text Format"],
       [hex("7F454C46"), ".elf", "ELF executable"],
       [ascii("MZ"), ".exe", "PE executable"],
@@ -312,17 +381,6 @@
       [hex("000001B3"),         ".mpg",  "MPEG video stream"]
     ];
 
-    const OLE2_MAGIC = hex("D0CF11E0A1B11AE1");
-    const OOXML_PATTERNS = [
-      ["wordprocessingml.document.main", ".docx"],
-      ["spreadsheetml.sheet.main", ".xlsx"],
-      ["presentationml.presentation.main", ".pptx"],
-      ["wordprocessingml.template", ".dotx"],
-      ["spreadsheetml.template", ".xltx"],
-      ["presentationml.template", ".potx"],
-      ["presentationml.slideshow", ".ppsx"],
-      ["drawingml.chartshapes", ".xlsx"]
-    ];
     const ODF_MIMETYPES = {
       "application/vnd.oasis.opendocument.text": ".odt",
       "application/vnd.oasis.opendocument.spreadsheet": ".ods",
@@ -335,381 +393,646 @@
       "application/vnd.oasis.opendocument.spreadsheet-template": ".ots",
       "application/vnd.oasis.opendocument.presentation-template": ".otp"
     };
-    const XML_NS_MAP = {
-      "http://www.w3.org/2000/svg": ".svg",
-      "http://www.w3.org/1999/xhtml": ".xhtml",
-      "http://www.w3.org/2005/Atom": ".atom",
-      "http://purl.org/rss/1.0/": ".rss",
-      "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2": ".xml",
-      "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2": ".xml",
-      "urn:oasis:names:tc:opendocument:xmlns:office:1.0": ".odt",
-      "http://schemas.openxmlformats.org/spreadsheetml/2006/main": ".xlsx",
-      "http://schemas.openxmlformats.org/wordprocessingml/2006/main": ".docx"
-    };
-    const XML_ROOT_TAG_MAP = {
-      "html": ".html",
-      "HTML": ".html",
-      "svg": ".svg",
-      "rss": ".rss",
-      "feed": ".atom",
-      "Invoice": ".xml",
-      "CreditNote": ".xml",
-      "root": ".xml"
+
+    const TYPE_NAMES = {
+      ".pdf": "Dokument PDF", ".doc": "Dokument Word", ".docx": "Dokument Word", ".docm": "Dokument Word z makrami",
+      ".xls": "Arkusz Excel", ".xlsx": "Arkusz Excel", ".xlsm": "Arkusz Excel z makrami",
+      ".ppt": "Prezentacja PowerPoint", ".pptx": "Prezentacja PowerPoint", ".pptm": "Prezentacja PowerPoint z makrami",
+      ".odt": "Dokument tekstowy ODT", ".ods": "Arkusz ODS", ".odp": "Prezentacja ODP", ".rtf": "Dokument RTF",
+      ".jpg": "Obraz JPEG", ".png": "Obraz PNG", ".gif": "Obraz GIF", ".tiff": "Obraz TIFF", ".bmp": "Obraz BMP",
+      ".webp": "Obraz WebP", ".svg": "Grafika SVG", ".xml": "Dokument XML", ".html": "Strona HTML", ".xhtml": "Strona HTML",
+      ".txt": "Plik tekstowy", ".csv": "Tabela CSV", ".json": "Dane JSON", ".zip": "Archiwum ZIP", ".7z": "Archiwum 7-Zip",
+      ".rar": "Archiwum RAR", ".exe": "Program Windows", ".elf": "Program Linux", ".macho": "Program macOS",
+      ".msg": "Wiadomość Outlook", ".eml": "Wiadomość e-mail", ".cades": "Plik podpisany CAdES", ".p7s": "Podpis elektroniczny",
+      ".mp3": "Nagranie MP3", ".mp4": "Film MP4", ".m4a": "Nagranie M4A"
     };
 
-    const state = {
-      file: null,
-      extracted: null
+    // Różne zapisy tej samej końcówki.
+    const EXT_ALIASES = { ".jpeg": ".jpg", ".jpe": ".jpg", ".jfif": ".jpg", ".tif": ".tiff", ".htm": ".html", ".mpeg": ".mpg" };
+
+    // Otwarcie takiego pliku może uruchomić kod.
+    const DANGEROUS = new Set([
+      ".exe", ".elf", ".macho", ".html", ".xhtml", ".svg", ".js", ".swf", ".wasm", ".jar", ".apk", ".xpi",
+      ".docm", ".xlsm", ".pptm", ".bat", ".cmd", ".com", ".scr", ".msi", ".vbs", ".ps1", ".lnk", ".hta", ".sh", ".app"
+    ]);
+
+    const TEXT_EXTS = new Set([".xml", ".txt", ".csv", ".json", ".html", ".xhtml", ".svg", ".ini"]);
+    // Końcówki, które jednoznacznie określają budowę pliku. Tylko takie wolno uznać za błędne.
+    const BINARY_EXTS = new Set([
+      ".pdf", ".jpg", ".png", ".gif", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip"
+    ]);
+    const LOOSE_EXTS = new Set([".doc", ".xls", ".ppt", ".rtf", ".tiff", ".bmp", ".webp"]);
+
+    // Obrazy, które przeglądarka może bezpiecznie pokazać. SVG celowo pominięte.
+    const PREVIEW_MIME = {
+      ".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp"
     };
 
-    const fileInput = document.getElementById("fileInput");
-    const extractBtn = document.getElementById("extractBtn");
-    const statusEl = document.getElementById("status");
-    const resultsEl = document.getElementById("results");
+    const $ = (id) => document.getElementById(id);
+    const fileInput = $("fileInput");
+    const statusEl = $("status");
+    let current = { items: [], stem: "" };
+
+    class UserError extends Error {}
+
+    /* ---------- Wybór pliku ---------- */
 
     fileInput.addEventListener("change", () => {
-      state.file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-      state.extracted = null;
-      renderResults();
-      extractBtn.disabled = !state.file;
-      setStatus(state.file ? `Wybrano: ${state.file.name}` : "Wybierz plik, aby rozpocząć.");
+      const file = fileInput.files[0];
+      if (file) processFile(file);
+      fileInput.value = "";   // pozwala wybrać ten sam plik ponownie
     });
 
-    const MAX_FILE_BYTES  = 100 * 1024 * 1024;   // 100 MB
-    extractBtn.addEventListener("click", async () => {
-      if (!state.file) return;
-      extractBtn.disabled = true;
-      setStatus(`Przetwarzanie pliku ${state.file.name}...`);
+    $("openOtherBtn").addEventListener("click", () => fileInput.click());
+
+    // Plik można upuścić w dowolnym miejscu strony.
+    const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+    for (const type of ["dragenter", "dragover"]) {
+      window.addEventListener(type, (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        $("dropOverlay").classList.add("visible");
+      });
+    }
+    window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("dropOverlay").classList.remove("visible"); });
+    window.addEventListener("drop", (e) => {
+      $("dropOverlay").classList.remove("visible");
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if ($("imgDialog").open) $("imgDialog").close();
+      const files = e.dataTransfer.files;
+      if (files.length > 1) {
+        currentRun++;
+        renderResults([]);
+        setStatus("warn", "Upuść jeden plik naraz.");
+      } else if (files.length) processFile(files[0]);
+    });
+
+    let currentRun = 0;   // wynik wcześniejszego pliku nie może nadpisać nowszego
+
+    async function processFile(file) {
+      const run = ++currentRun;
+      renderResults([]);
+      setStatus("info", `Czytam plik ${file.name}…`);
       try {
-        if (state.file.size > MAX_FILE_BYTES)
-          throw new Error(`Plik za duży (${(state.file.size / 1048576).toFixed(1)} MB). Maksymalny rozmiar: 50 MB.`);
-        const xmlText = await state.file.text();
-        const baseStem = removeFileExtension(state.file.name);
-        let xadesItem = null;
-        try { xadesItem = extractFromXades(xmlText, baseStem); } catch(e) { console.debug("Not XAdES:", e.message); }
-        let items = xadesItem ? [xadesItem] : extractFromCrdXml(xmlText);
-        state.extracted = items;
-        if (!items || !items.length) {
-          setStatus("[!] Nic nie wyodrębniono.\nNie znaleziono danych w ds:Object, str:Zalacznik albo element był pusty.");
-        } else if (items.length === 1) {
-          setStatus(`[OK] Wyodrębniono: ${items[0].filename} (${items[0].size.toLocaleString()} B)`);
-        } else {
-          setStatus(`[OK] Wyodrębniono ${items.length} pliki/plików: ${items.map(i => i.filename).join(", ")}`);
+        if (file.size > MAX_FILE_BYTES) {
+          throw new UserError(`Plik jest za duży (${formatSize(file.size)}). Największy obsługiwany rozmiar to ${formatSize(MAX_FILE_BYTES)}.`);
         }
-        renderResults();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (run !== currentRun) return;
+        const { items, problems } = extractAll(bytes, removeFileExtension(file.name));
+        renderResults(items, file.name);
+        if (problems.length) setStatus("warn", "Nie wszystkie załączniki udało się odczytać", problems);
+        else setStatus(null);
       } catch (err) {
-        console.error(err);
-        setStatus(`[BŁĄD] ${err && err.message ? err.message : "Nie udało się odczytać pliku."}`);
-        state.extracted = null;
-        renderResults();
-      } finally {
-        extractBtn.disabled = !state.file;
+        if (run !== currentRun) return;
+        if (!(err instanceof UserError)) console.error(err);
+        renderResults([]);
+        setStatus("err", "Nie udało się wyodrębnić załączników",
+          [`Plik: ${file.name}`, err instanceof UserError ? err.message : "Nie udało się odczytać pliku. Spróbuj pobrać go ponownie."]);
       }
-    });
-
-
-    function extractFromCrdXml(xmlText) {
-      const STR_NS = "http://crd.gov.pl/xml/schematy/struktura/2009/11/16/";
-      const dom = new DOMParser().parseFromString(xmlText, "application/xml");
-      if (dom.querySelector("parsererror")) throw new Error("Input is not valid XML.");
-      const zalaczniki = Array.from(dom.getElementsByTagNameNS(STR_NS, "Zalacznik"));
-      if (!zalaczniki.length) return null;
-      const results = [];
-      for (const zal of zalaczniki) {
-        const nazwaPliku = (zal.getAttribute("nazwaPliku") || zal.getAttribute("NazwaPliku") || "zalacznik").split(/[\\/]/).pop().trim() || "zalacznik";
-        const kodowanie  = (zal.getAttribute("kodowanie") || zal.getAttribute("Kodowanie") || "").toLowerCase();
-        const daneEl     = zal.getElementsByTagNameNS(STR_NS, "DaneZalacznika")[0];
-        if (!daneEl) continue;
-        const rawText  = getTextDirect(daneEl).trim();
-        const isBase64 = kodowanie.includes("base64");
-        const bytes    = isBase64 ? decodeBase64Bytes(rawText) : new TextEncoder().encode(rawText);
-        const detected = detectExtension(bytes, guessMimeFromFilename(nazwaPliku));
-        results.push({
-          objId:    nazwaPliku,
-          filename: nazwaPliku,
-          bytes,
-          blob:     new Blob([bytes]),
-          size:     bytes.byteLength,
-          method:   isBase64 ? `base64 (CRD/ePUAP) → ${detected.method}` : "plain (CRD/ePUAP)"
-        });
-      }
-      return results.length ? results : null;
     }
 
-    function guessMimeFromFilename(filename) {
-      const ext = filename.includes(".") ? "." + filename.split(".").pop().toLowerCase() : "";
-      const map = {
-        ".pdf": "application/pdf", ".txt": "text/plain", ".xml": "application/xml",
-        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        ".odt": "application/vnd.oasis.opendocument.text",
-        ".ods": "application/vnd.oasis.opendocument.spreadsheet",
-        ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif",
-        ".zip": "application/zip", ".html": "text/html",
-        ".json": "application/json", ".csv": "text/csv",
-        ".rtf": "application/rtf", ".svg": "image/svg+xml",
-      };
-      return map[ext] || null;
+    /* ---------- Odczyt pisma ---------- */
+
+    function extractAll(fileBytes, baseStem) {
+      const dom = parseXml(decodeXml(fileBytes));
+      if (!dom) {
+        const found = fileBytes.byteLength ? sniff(fileBytes) : null;
+        if (!found) throw new UserError("Plik jest pusty.");
+        if (found.sure && !TEXT_EXTS.has(found.ext) && TYPE_NAMES[found.ext]) {
+          throw new UserError(`To nie jest pismo XML, tylko: ${TYPE_NAMES[found.ext]}. Wybierz plik z końcówką .xml lub .xades.`);
+        }
+        throw new UserError("To nie jest prawidłowy plik XML. Wybierz podpisane pismo z końcówką .xml lub .xades.");
+      }
+
+      const crd = extractFromCrd(dom);
+      // W piśmie ePUAP podpis jest dodatkiem, więc jego obiekty nie są załącznikami.
+      const isEnveloping = dom.documentElement.namespaceURI === NS_DS;
+      const xades = crd.items.length && !isEnveloping ? [] : extractFromXades(dom, baseStem);
+      const items = [...xades, ...crd.items];
+
+      if (!items.length) {
+        if (crd.problems.length) throw new UserError(crd.problems.join(" "));
+        if (dom.getElementsByTagNameNS(NS_DS, "Signature").length) {
+          throw new UserError("W tym pliku jest podpis, ale nie ma załączników. Możliwe, że podpisany dokument jest w osobnym pliku.");
+        }
+        throw new UserError("W tym pliku nie ma ani podpisu, ani załączników.");
+      }
+      makeNamesUnique(items);
+      return { items, problems: crd.problems };
     }
 
-    function hasBase64Transform(dom, objId) {
-      const B64_TRANSFORM = "http://www.w3.org/2000/09/xmldsig#base64";
-      const refs = Array.from(dom.getElementsByTagNameNS(NS_DS, "Reference"));
-      for (const ref of refs) {
-        const uri = (ref.getAttribute("URI") || "").replace(/^#/, "");
-        if (uri !== objId) continue;
-        const transforms = Array.from(ref.getElementsByTagNameNS(NS_DS, "Transform"));
-        if (transforms.some(t => t.getAttribute("Algorithm") === B64_TRANSFORM)) return true;
+    function decodeXml(bytes) {
+      let label = "utf-8";
+      if (hasPrefix(bytes, hex("FFFE"))) label = "utf-16le";
+      else if (hasPrefix(bytes, hex("FEFF"))) label = "utf-16be";
+      else if (!hasPrefix(bytes, hex("EFBBBF"))) {
+        const head = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
+        const m = head.match(/^\s*<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]+)["']/);
+        if (m) label = m[1];
+      }
+      try { return new TextDecoder(label).decode(bytes); }
+      catch { return new TextDecoder().decode(bytes); }
+    }
+
+    function parseXml(text) {
+      const dom = new DOMParser().parseFromString(text.trimStart(), "application/xml");
+      return dom.querySelector("parsererror") ? null : dom;
+    }
+
+    function extractFromCrd(dom) {
+      const items = [], problems = [];
+      for (const zal of dom.getElementsByTagNameNS(NS_STR, "Zalacznik")) {
+        const name = cleanFilename(zal.getAttribute("nazwaPliku") || zal.getAttribute("NazwaPliku") || "") || "zalacznik";
+        const encoding = (zal.getAttribute("kodowanie") || zal.getAttribute("Kodowanie") || "").toLowerCase();
+        const dataEl = zal.getElementsByTagNameNS(NS_STR, "DaneZalacznika")[0];
+        const content = dataEl ? readContent(dataEl, encoding.includes("base64")) : null;
+        if (!content) { problems.push(`Załącznik „${name}” nie ma treści w tym piśmie.`); continue; }
+        if (content.broken) { problems.push(`Załącznik „${name}” jest uszkodzony i nie da się go odczytać.`); continue; }
+        const named = resolveName(name, content.bytes);
+        items.push(makeItem(named, content, `załącznik ePUAP „${name}”`));
+      }
+      return { items, problems };
+    }
+
+    function extractFromXades(dom, baseStem) {
+      const payloads = Array.from(dom.getElementsByTagNameNS(NS_DS, "Object"))
+        .filter((obj) => !isServiceObject(obj) && !hasObjectAncestor(obj));
+      const items = [];
+      for (const obj of payloads) {
+        const id = obj.getAttribute("Id") || obj.getAttribute("id") || "";
+        const encoding = (obj.getAttribute("Encoding") || obj.getAttribute("encoding") || "").toLowerCase();
+        const content = readContent(obj, encoding.includes("base64") || hasBase64Transform(dom, id), true);
+        if (!content) continue;
+        // Kilka podpisów może obejmować tę samą treść.
+        if (items.some((it) => bytesEqual(it.bytes, content.bytes))) continue;
+        const mime = obj.getAttribute("MimeType") || obj.getAttribute("mimeType")
+          || getDataObjectMime(dom, id, payloads.length === 1);
+        const named = resolveFromMime(cleanFilename(baseStem) || "dokument", mime, content.bytes);
+        items.push(makeItem(named, content, `obiekt podpisu ${id || "(bez identyfikatora)"}`, mime));
+      }
+      return items;
+    }
+
+    // Zwraca treść elementu: { bytes, how }, { broken: true } albo null, gdy jest pusty.
+    function readContent(el, isBase64, keepBrokenAsText) {
+      const text = getTextDirect(el).trim();
+      if (isBase64 && text) {
+        try { return { bytes: decodeBase64Bytes(text), how: "base64" }; }
+        catch {
+          if (!keepBrokenAsText) return { broken: true };
+          return { bytes: new TextEncoder().encode(text), how: "tekst" };
+        }
+      }
+      if (el.children.length) return { bytes: serializeChildren(el.children), how: "XML" };
+      if (!text) return null;
+      const auto = maybeDecodeBase64(text);
+      if (auto) return { bytes: auto, how: "base64 (rozpoznane)" };
+      return { bytes: new TextEncoder().encode(text), how: "tekst" };
+    }
+
+    function makeItem(named, content, source, mime) {
+      const details = [`Źródło: ${source}`, `Zapis: ${content.how}`];
+      if (mime) details.push(`Typ podany w podpisie: ${mime}`);
+      details.push(`Dokładny rozmiar: ${content.bytes.byteLength.toLocaleString("pl-PL")} B`);
+      return { ...named, bytes: content.bytes, details };
+    }
+
+    // Obiekty z danymi samego podpisu, a nie z podpisanym plikiem.
+    function isServiceObject(obj) {
+      return Array.from(obj.children).some((ch) =>
+        (ch.localName === "QualifyingProperties" && XADES_NS_LIST.includes(ch.namespaceURI)) ||
+        (ch.namespaceURI === NS_DS && (ch.localName === "Manifest" || ch.localName === "SignatureProperties")));
+    }
+
+    function hasObjectAncestor(obj) {
+      for (let p = obj.parentElement; p; p = p.parentElement) {
+        if (p.namespaceURI === NS_DS && p.localName === "Object") return true;
       }
       return false;
     }
 
-    function extractFromXades(xmlText, baseStem) {
-      const dom = new DOMParser().parseFromString(xmlText, "application/xml");
-      const parseError = dom.querySelector("parsererror");
-      if (parseError) {
-        throw new Error("Input is not valid XML.");
-      }
-
-      const objects = Array.from(dom.getElementsByTagNameNS(NS_DS, "Object"));
-      const payloadObjects = objects.filter((obj) => !isQualifyingProperties(obj));
-      if (!payloadObjects.length) return null;
-
-      const obj     = payloadObjects[0];
-      const objId   = obj.getAttribute("Id") || obj.getAttribute("id") || "object1";
-      let mimeHint  = obj.getAttribute("MimeType") || obj.getAttribute("mimeType");
-      const encoding = obj.getAttribute("Encoding") || obj.getAttribute("encoding") || "";
-
-      const rawText          = getTextDirect(obj).trim();
-      const elementChildren  = Array.from(obj.childNodes).filter((n) => n.nodeType === Node.ELEMENT_NODE);
-      const isBase64Declared = encoding.toLowerCase().includes("base64") || encoding.includes(`${NS_DS}base64`) || hasBase64Transform(dom, objId);
-
-      if (isBase64Declared && rawText) {
-        try {
-          const bytes = decodeBase64Bytes(rawText);
-          mimeHint = mimeHint || getDataObjectFormatMime(dom);
-          return buildExtracted(baseStem, objId, bytes, mimeHint, false);
-        } catch {
-          const bytes = new TextEncoder().encode(rawText);
-          return buildExtracted(baseStem, objId, bytes, mimeHint || "text/plain", false);
-        }
-      }
-
-      if (elementChildren.length) {
-        const content = serializeChildren(elementChildren);
-        mimeHint = mimeHint || getDataObjectFormatMime(dom);
-        return buildExtracted(baseStem, objId, content, mimeHint, false);
-      }
-
-      if (rawText) {
-        const auto = maybeDecodeBase64(rawText);
-        if (auto) {
-          mimeHint = mimeHint || getDataObjectFormatMime(dom);
-          return buildExtracted(baseStem, objId, auto, mimeHint, true);
-        }
-        const content = new TextEncoder().encode(rawText);
-        mimeHint = mimeHint || getDataObjectFormatMime(dom);
-        return buildExtracted(baseStem, objId, content, mimeHint, false);
-      }
-
-      return null;
+    function hasBase64Transform(dom, objId) {
+      if (!objId) return false;
+      return Array.from(dom.getElementsByTagNameNS(NS_DS, "Reference")).some((ref) =>
+        ref.getAttribute("URI") === "#" + objId &&
+        Array.from(ref.getElementsByTagNameNS(NS_DS, "Transform")).some((t) => t.getAttribute("Algorithm") === B64_TRANSFORM));
     }
 
-    function buildExtracted(baseStem, objId, bytes, mimeHint, autoBase64) {
-      const result = detectExtension(bytes, mimeHint);
-      const method = autoBase64 ? `auto-base64 + ${result.method}` : result.method;
-      const filename = `${baseStem}${result.ext}`;
-      return {
-        objId,
-        filename,
-        bytes,
-        blob: new Blob([bytes]),
-        size: bytes.byteLength,
-        method
-      };
+    // Typ pliku zapisany w podpisie: DataObjectFormat -> Reference -> Object.
+    function getDataObjectMime(dom, objId, onlyOne) {
+      const refIds = Array.from(dom.getElementsByTagNameNS(NS_DS, "Reference"))
+        .filter((r) => objId && r.getAttribute("URI") === "#" + objId && r.getAttribute("Id"))
+        .map((r) => "#" + r.getAttribute("Id"));
+      let first = null;
+      for (const ns of XADES_NS_LIST) {
+        for (const dof of dom.getElementsByTagNameNS(ns, "DataObjectFormat")) {
+          const el = dof.getElementsByTagNameNS(ns, "MimeType")[0];
+          const mime = el && el.textContent.trim();
+          if (!mime) continue;
+          if (refIds.includes(dof.getAttribute("ObjectReference"))) return mime;
+          first = first || mime;
+        }
+      }
+      return onlyOne ? first : null;
     }
 
-    function detectExtension(bytes, mimeHint) {
-      if (mimeHint) {
-        const clean = mimeHint.trim().split(";")[0].trim().toLowerCase();
-        if (clean && clean !== "application/octet-stream" && clean !== "binary/octet-stream") {
-          if (MIME_TO_EXT[clean]) {
-            let ext = MIME_TO_EXT[clean];
-            if (ext === ".zip" && hasPrefix(bytes, hex("504B"))) {
-              ext = inspectZip(bytes);
-            }
-            return { ext, method: `MIME hint: ${clean}` };
-          }
-          const stdExt = mimeToStdExt(clean);
-          if (stdExt) return { ext: stdExt, method: `MIME hint (map): ${clean}` };
+    /* ---------- Nazwa i typ pliku ---------- */
+
+    function resolveName(name, bytes) {
+      const declared = canonicalExt(extOf(name));
+      const found = sniff(bytes, declared);
+      if (!declared) {
+        const ext = found.ext === ".bin" || DANGEROUS.has(found.ext) ? "" : found.ext;
+        return describe(name + ext, ext || found.ext, found);
+      }
+      const verdict = compare(declared, found);
+      if (verdict === "ok") return describe(name, declared, found);
+      if (verdict === "unknown") {
+        return describe(name, declared, found, `Zawartość nie wygląda na plik ${declared}. Plik może się nie otworzyć.`);
+      }
+      const real = typeName(found.ext);
+      if (DANGEROUS.has(found.ext)) {
+        // Nie nadajemy końcówki, która pozwoliłaby uruchomić ukryty kod jednym kliknięciem.
+        return describe(name, found.ext, found, `Plik udaje ${declared}, a w środku jest: ${real}. Nie otwieraj go.`, true);
+      }
+      return describe(name.slice(0, -extOf(name).length) + found.ext, found.ext, found,
+        `W piśmie plik miał błędną końcówkę ${extOf(name)}. W środku jest: ${real}, dlatego końcówka została poprawiona.`);
+    }
+
+    function resolveFromMime(stem, mime, bytes) {
+      const clean = (mime || "").split(";")[0].trim().toLowerCase();
+      const generic = clean === "application/octet-stream" || clean === "binary/octet-stream";
+      const declared = generic ? "" : (MIME_TO_EXT[clean] || "");
+      const found = sniff(bytes, declared);
+      let ext = declared || found.ext, note = "", danger = false;
+      if (declared) {
+        const isContainer = declared === ".zip" && found.sure && found.isZip;
+        const verdict = isContainer ? "container" : compare(declared, found);
+        if (verdict === "container") ext = found.ext;
+        else if (verdict === "unknown") note = `Zawartość nie wygląda na plik ${declared}. Plik może się nie otworzyć.`;
+        else if (verdict === "mismatch" && DANGEROUS.has(found.ext)) {
+          note = `Podpis opisuje plik jako ${declared}, a w środku jest: ${typeName(found.ext)}. Nie otwieraj go.`;
+          danger = true;
+        } else if (verdict === "mismatch") {
+          ext = found.ext;
+          note = `Podpis błędnie opisuje plik jako ${declared}. W środku jest: ${typeName(ext)}, dlatego końcówka została poprawiona.`;
         }
       }
+      // „umowa.pdf.xades” daje „umowa.pdf”, a nie „umowa.pdf.pdf”.
+      const filename = canonicalExt(extOf(stem)) === canonicalExt(ext) ? stem : stem + ext;
+      return describe(filename, danger ? found.ext : ext, found, note, danger);
+    }
 
-      for (const [magic, ext, desc] of MAGIC_TABLE) {
-        if (hasPrefix(bytes, magic)) {
-          if (ext === ".zip") return { ext: inspectZip(bytes), method: `ZIP container -> ${desc}` };
-          if (ext === ".doc") return { ext: inspectOle2(bytes), method: `OLE2 container -> ${desc}` };
-          if (bytesEqual(magic, ascii("RIFF"))) return { ext: inspectRiff(bytes), method: `RIFF container -> ${desc}` };
-          if (ext === ".bmp") return { ext: inspectBmp(bytes), method: `BMP image (validated)` };
-          return { ext, method: desc };
-        }
+    function describe(filename, ext, found, note, danger) {
+      if (!note && (DANGEROUS.has(canonicalExt(extOf(filename))) || DANGEROUS.has(ext) || DANGEROUS.has(found.ext) && found.sure)) {
+        note = "Ten rodzaj pliku może uruchomić szkodliwy kod. Otwórz go tylko, jeśli ufasz nadawcy.";
+        danger = true;
       }
+      return { filename, ext: ext === ".bin" ? "" : canonicalExt(ext), type: typeName(ext), note: note || "", danger: !!danger, previewMime: found.sure ? PREVIEW_MIME[found.ext] : "" };
+    }
 
-      if (looksUtf8(bytes.slice(0, 256))) return { ext: detectText(bytes), method: "text content analysis" };
-
-      // --- Added: M4A (ftyp brand at offset 4) ---
-      if (bytes.byteLength >= 12 &&
-          bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70 &&
-          bytes[8] === 0x4D && bytes[9] === 0x34 && bytes[10] === 0x41 && bytes[11] === 0x20) {
-        return { ext: ".m4a", method: "M4A audio (ftyp M4A brand)" };
+    // "ok" – pasuje lub nie wiadomo na pewno, "mismatch" – na pewno inny typ, "unknown" – na pewno nie ten, ale nie wiadomo jaki.
+    function compare(declared, found) {
+      if (declared === found.ext) return "ok";
+      const known = BINARY_EXTS.has(declared) || LOOSE_EXTS.has(declared) || TEXT_EXTS.has(declared);
+      if (!known || found.encrypted) return "ok";
+      const foundText = TEXT_EXTS.has(found.ext);
+      if (foundText) {
+        if (!BINARY_EXTS.has(declared)) return "ok";
+        return [".xml", ".html", ".xhtml", ".svg"].includes(found.ext) ? "mismatch" : "unknown";
       }
+      if (!found.sure) return BINARY_EXTS.has(declared) ? "unknown" : "ok";
+      if (declared === ".zip" && found.isZip) return "ok";
+      if (found.ext === ".zip" && BINARY_EXTS.has(declared) && ![".pdf", ".jpg", ".png", ".gif"].includes(declared)) return "ok";
+      if (declared === ".doc" && found.ext === ".rtf") return "ok";
+      return "mismatch";
+    }
 
-      // --- Added: CAdES – ASN.1 DER ContentInfo wrapping id-signedData OID ---
-      if (bytes.byteLength >= 15 && bytes[0] === 0x30) {
-        let pos = 1;
-        const lb = bytes[pos];
-        if (lb === 0x82) pos += 3; else if (lb === 0x81) pos += 2; else pos += 1;
-        if (bytes[pos]   === 0x06 && bytes[pos+1]  === 0x09 &&
-            bytes[pos+2] === 0x2A && bytes[pos+3]  === 0x86 && bytes[pos+4]  === 0x48 &&
-            bytes[pos+5] === 0x86 && bytes[pos+6]  === 0xF7 && bytes[pos+7]  === 0x0D &&
-            bytes[pos+8] === 0x01 && bytes[pos+9]  === 0x07 && bytes[pos+10] === 0x02) {
-          return { ext: ".cades", method: "CAdES/CMS SignedData (ASN.1 DER)" };
-        }
+    // Rozpoznaje typ po zawartości. sure = zawartość jednoznacznie wskazuje typ.
+    function sniff(bytes, declared) {
+      const isText = looksText(bytes);
+      if (hasPrefix(bytes, hex("504B0304"))) return { ...inspectZip(bytes), isZip: true };
+      if (hasPrefix(bytes, hex("D0CF11E0A1B11AE1"))) return inspectOle2(bytes);
+      if (bytes.byteLength >= 12 && latin(bytes, 4, 8) === "ftyp") return { ext: inspectFtyp(latin(bytes, 8, 12)), sure: true };
+      if (hasPrefix(bytes, ascii("RIFF"))) {
+        const ext = { "WAVE": ".wav", "WEBP": ".webp", "AVI ": ".avi" }[latin(bytes, 8, 12)];
+        if (ext) return { ext, sure: true };
       }
-
-      return { ext: ".bin", method: "unknown binary" };
+      if (hasPrefix(bytes, ascii("BM")) && bytes.byteLength >= 14 && !isText && !bytes[6] && !bytes[7] && !bytes[8] && !bytes[9]) {
+        return { ext: ".bmp", sure: true };
+      }
+      for (const [magic, ext] of MAGIC_TABLE) {
+        // Zwykły tekst też może zacząć się od „MZ” czy „ID3”.
+        if (hasPrefix(bytes, magic) && (!isText || ext === ".pdf" || ext === ".rtf")) return { ext, sure: true };
+      }
+      if (declared === ".pdf" && latin(bytes, 0, 1024).includes("%PDF-")) return { ext: ".pdf", sure: true };
+      if (isText) return { ext: detectText(bytes), sure: true };
+      if (isCmsSignedData(bytes)) return { ext: ".cades", sure: true };
+      return { ext: ".bin", sure: false };
     }
 
     function detectText(bytes) {
-      let view = bytes;
-      if (hasPrefix(view, hex("EFBBBF"))) view = view.slice(3);
-      else if (hasPrefix(view, hex("FFFE"))) view = utf16ToUtf8Bytes(view, true);
-      else if (hasPrefix(view, hex("FEFF"))) view = utf16ToUtf8Bytes(view, false);
-
-      let text;
-      try {
-        text = new TextDecoder("utf-8", { fatal: false }).decode(view.slice(0, 4096)).trim();
-      } catch {
-        return ".bin";
+      const text = decodeText(bytes).trim();
+      const head = text.slice(0, 4096);
+      if (/^<!doctype\s+html/i.test(head) || /^<html[\s>]/i.test(head)) return ".html";
+      if (head.startsWith("<")) {
+        const dom = parseXml(text);
+        if (!dom) return head.startsWith("<?xml") ? ".xml" : ".txt";
+        const root = dom.documentElement;
+        if (root.namespaceURI === "http://www.w3.org/2000/svg") return ".svg";
+        if (root.namespaceURI === "http://www.w3.org/1999/xhtml") return ".xhtml";
+        return ".xml";
       }
-
-      if (/^<!doctype\s+html/i.test(text) || text.toLowerCase().startsWith("<html")) return ".html";
-      if (text.startsWith("<?xml") || (text.startsWith("<") && !text.startsWith("<!"))) return inspectXml(view);
-      if (text.startsWith("{") || text.startsWith("[")) {
-        try {
-          JSON.parse(new TextDecoder().decode(view));
-          return ".json";
-        } catch {}
+      if (head.startsWith("{") || head.startsWith("[")) {
+        try { JSON.parse(text); return ".json"; } catch {}
       }
-      if (/^\s*\[[\w\s]+\]/m.test(text)) return ".ini";
-
-      const lines = text.split(/\r?\n/).slice(0, 10).filter((l) => l.trim().length);
+      const lines = head.split(/\r?\n/).slice(0, 10).filter((l) => l.trim());
       if (lines.length >= 3) {
-        for (const delim of [",", ";", "\t", "|"]) {
+        for (const delim of [";", "\t", "|", ","]) {
           const counts = lines.map((l) => l.split(delim).length - 1);
-          if (counts.length >= 3 && Math.min(...counts) > 0 && (Math.max(...counts) - Math.min(...counts) <= 2)) {
-            return ".csv";
-          }
+          if (counts[0] > 0 && counts.every((c) => c === counts[0])) return ".csv";
         }
       }
       return ".txt";
     }
 
-    function inspectXml(bytes) {
-      try {
-        const text = new TextDecoder().decode(bytes.slice(0, 8192));
-        const dom = new DOMParser().parseFromString(text, "application/xml");
-        const root = dom.documentElement;
-        if (!root) return ".xml";
-        const ns = root.namespaceURI || "";
-        const local = root.localName || root.nodeName;
-        if (XML_NS_MAP[ns]) return XML_NS_MAP[ns];
-        if (XML_ROOT_TAG_MAP[local]) return XML_ROOT_TAG_MAP[local];
-      } catch {}
-      return ".xml";
-    }
-
-    function inspectRiff(bytes) {
-      if (bytes.byteLength >= 12) {
-        const tag = new TextDecoder().decode(bytes.slice(8, 12));
-        if (tag === "WAVE") return ".wav";
-        if (tag === "WEBP") return ".webp";
-        if (tag === "AVI ") return ".avi";
-      }
-      return ".riff";
-    }
-
-    function inspectBmp(bytes) {
-      // Valid BMP: reserved bytes at offsets 6–9 must all be zero
-      if (bytes.byteLength >= 10 &&
-          bytes[6] === 0 && bytes[7] === 0 && bytes[8] === 0 && bytes[9] === 0) {
-        return ".bmp";
-      }
-      return ".bin";   // "BM" matched but reserved bytes invalid — not a real BMP
+    function inspectFtyp(brand) {
+      if (brand.startsWith("M4A")) return ".m4a";
+      if (brand.startsWith("qt")) return ".mov";
+      if (/^(heic|heix|mif1)/.test(brand)) return ".heic";
+      if (brand.startsWith("avif")) return ".avif";
+      return ".mp4";
     }
 
     function inspectOle2(bytes) {
-      const sample = new TextDecoder("utf-16le", { fatal: false }).decode(bytes.slice(0, 4096));
-      if (sample.includes("Workbook")) return ".xls";
-      if (sample.includes("PowerPoint")) return ".ppt";
-      if (sample.includes("WordDocument")) return ".doc";
-      if (sample.includes("Visio")) return ".vsd";
-      if (sample.includes("Access")) return ".mdb";
-      return ".doc";
+      const names = new TextDecoder("utf-16le").decode(bytes);
+      // Word lub Excel zabezpieczony hasłem.
+      if (names.includes("EncryptedPackage")) return { ext: ".docx", sure: false, encrypted: true };
+      if (names.includes("__substg1.0_")) return { ext: ".msg", sure: true };
+      if (names.includes("WordDocument")) return { ext: ".doc", sure: true };
+      if (names.includes("PowerPoint Document")) return { ext: ".ppt", sure: true };
+      if (names.includes("Workbook")) return { ext: ".xls", sure: true };
+      if (names.includes("VisioDocument")) return { ext: ".vsd", sure: true };
+      return { ext: ".doc", sure: false };
     }
 
     function inspectZip(bytes) {
-      try {
-        const text = new TextDecoder("latin1", { fatal: false }).decode(bytes.slice(0, Math.min(bytes.byteLength, 120000)));
-        if (text.includes("mimetypeapplication/vnd.oasis.opendocument")) {
-          for (const [mime, ext] of Object.entries(ODF_MIMETYPES)) {
-            if (text.includes(mime)) return ext;
-          }
-        }
-        if (text.includes("META-INF/container.xml")) return ".epub";
-        if (text.includes("[Content_Types].xml")) {
-          if (text.includes("FixedDocumentSequence") ||
-              text.includes("application/vnd.ms-package.xps") ||
-              text.includes("application/oxps")) return ".xps";
-          for (const [pattern, ext] of OOXML_PATTERNS) if (text.includes(pattern)) return ext;
-          return ".docx";
-        }
-        if (text.includes("META-INF/MANIFEST.MF")) {
-          if (text.includes("AndroidManifest.xml")) return ".apk";
-          return ".jar";
-        }
-        if (text.includes("install.rdf") || text.includes("install.js")) return ".xpi";
-      } catch {}
-      return ".zip";
+      const names = zipNames(bytes);
+      const has = (prefix) => names.some((n) => n.startsWith(prefix));
+      if (names[0] === "mimetype") {
+        const m = latin(bytes, 30, 200).match(/application\/vnd\.oasis\.opendocument\.(?:text|spreadsheet|presentation|graphics|chart|formula|database)(?:-template)?/);
+        if (m && ODF_MIMETYPES[m[0]]) return { ext: ODF_MIMETYPES[m[0]], sure: true };
+      }
+      if (has("META-INF/container.xml") && latin(bytes, 30, 80).includes("epub")) return { ext: ".epub", sure: true };
+      if (has("[Content_Types].xml")) {
+        const macro = names.some((n) => n.endsWith("vbaProject.bin"));
+        if (has("word/")) return { ext: macro ? ".docm" : ".docx", sure: true };
+        if (has("xl/")) return { ext: macro ? ".xlsm" : ".xlsx", sure: true };
+        if (has("ppt/")) return { ext: macro ? ".pptm" : ".pptx", sure: true };
+        if (names.some((n) => n.endsWith(".fdseq"))) return { ext: ".xps", sure: true };
+      }
+      if (has("AndroidManifest.xml")) return { ext: ".apk", sure: true };
+      if (has("META-INF/MANIFEST.MF")) return { ext: ".jar", sure: true };
+      return { ext: ".zip", sure: true };
     }
 
-    function isQualifyingProperties(obj) {
-      for (const ns of XADES_NS_LIST) {
-        if (obj.getElementsByTagNameNS(ns, "QualifyingProperties").length > 0) return true;
+    // Nazwy plików ze spisu treści archiwum ZIP (znajduje się na jego końcu).
+    function zipNames(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const names = [];
+      for (let i = bytes.byteLength - 22; i >= Math.max(0, bytes.byteLength - 65557); i--) {
+        if (view.getUint32(i, true) !== 0x06054b50) continue;
+        let pos = view.getUint32(i + 16, true);
+        while (pos + 46 <= bytes.byteLength && view.getUint32(pos, true) === 0x02014b50) {
+          const len = view.getUint16(pos + 28, true);
+          names.push(latin(bytes, pos + 46, pos + 46 + len));
+          pos += 46 + len + view.getUint16(pos + 30, true) + view.getUint16(pos + 32, true);
+        }
+        break;
       }
-      return false;
+      return names;
     }
 
-    function getDataObjectFormatMime(doc) {
-      for (const ns of XADES_NS_LIST) {
-        const dofs = doc.getElementsByTagNameNS(ns, "DataObjectFormat");
-        for (const dof of dofs) {
-          const mimeEls = dof.getElementsByTagNameNS(ns, "MimeType");
-          if (mimeEls.length && mimeEls[0].textContent && mimeEls[0].textContent.trim()) {
-            return mimeEls[0].textContent.trim();
-          }
-        }
-      }
-      return null;
+    // CAdES: ASN.1 ContentInfo z identyfikatorem id-signedData.
+    function isCmsSignedData(bytes) {
+      if (bytes[0] !== 0x30) return false;
+      const pos = bytes[1] > 0x80 ? 2 + (bytes[1] & 0x7f) : 2;
+      return hasPrefix(bytes.subarray(pos), hex("06092A864886F70D010702"));
     }
+
+    function typeName(ext) {
+      const c = canonicalExt(ext);
+      return TYPE_NAMES[c] || (c && c !== ".bin" ? `Plik ${c}` : "Nierozpoznany typ pliku");
+    }
+
+    function extOf(name) {
+      const m = name.match(/.(\.[A-Za-z0-9]{1,8})$/);
+      return m ? m[1] : "";
+    }
+
+    function canonicalExt(ext) {
+      const e = ext.toLowerCase();
+      return EXT_ALIASES[e] || e;
+    }
+
+    function removeFileExtension(name) {
+      const i = name.lastIndexOf(".");
+      return i <= 0 ? name : name.slice(0, i);
+    }
+
+    // Usuwa ścieżkę oraz niewidoczne znaki, którymi można ukryć prawdziwą końcówkę.
+    function cleanFilename(name) {
+      return name.split(/[\\/]/).pop()
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+        .replace(/[<>:"|?*]/g, "_")
+        .replace(/[. ]+$/, "").trim();
+    }
+
+    function makeNamesUnique(items) {
+      const used = new Set();
+      for (const item of items) {
+        const ext = extOf(item.filename), stem = item.filename.slice(0, item.filename.length - ext.length);
+        for (let n = 2; used.has(item.filename.toLowerCase()); n++) item.filename = `${stem} (${n})${ext}`;
+        used.add(item.filename.toLowerCase());
+      }
+    }
+
+    /* ---------- Widok ---------- */
+
+    function setStatus(kind, title, lines) {
+      statusEl.hidden = !kind;
+      statusEl.className = `note ${kind || ""}`;
+      statusEl.replaceChildren(...(kind ? [make("strong", "", title)] : []), ...(lines || []).map((l) => make("div", "", l)));
+    }
+
+    function renderResults(items, sourceName) {
+      const n = items.length;
+      current = { items, stem: cleanFilename(removeFileExtension(sourceName || "")) || "pismo" };
+      $("emptyView").hidden = n > 0;
+      $("resultView").hidden = $("openOtherBtn").hidden = n === 0;
+      $("allBtn").hidden = n < 2;
+      $("sourceName").textContent = sourceName || "";
+      $("attTitle").textContent = `${n} ${plural(n, "załącznik", "załączniki", "załączników")}`;
+      $("results").replaceChildren(...items.map(renderItem));
+    }
+
+    function renderItem(item) {
+      const info = make("div", "att-info");
+      const details = make("details", "att-meta");
+      details.append(make("summary", "", `${item.type} · ${formatSize(item.bytes.byteLength)}`),
+        ...item.details.map((d) => make("div", "", d)));
+      details.firstChild.title = "Pokaż szczegóły techniczne";
+      info.append(make("div", "att-name", item.filename), details);
+
+      const actions = make("div", "att-actions");
+      if (item.previewMime) actions.append(makeButton("Podgląd", item, showPreview));
+      actions.append(makeButton("Pobierz", item, triggerDownload));
+
+      const row = make("div", "att-row");
+      const badge = make("span", `att-type ${badgeKind(item.ext)}`, item.ext.slice(1, 6).toUpperCase() || "PLIK");
+      badge.setAttribute("aria-hidden", "true");
+      row.append(badge, info, actions);
+      const li = make("li");
+      li.append(row);
+      if (item.note) li.append(make("div", `note ${item.danger ? "err" : "warn"}`, item.note));
+      return li;
+    }
+
+    function badgeKind(ext) {
+      if (ext === ".pdf") return "pdf";
+      if ([".doc", ".docx", ".docm", ".odt", ".rtf"].includes(ext)) return "doc";
+      if ([".xls", ".xlsx", ".xlsm", ".ods", ".csv"].includes(ext)) return "sheet";
+      if ([".jpg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".heic", ".svg"].includes(ext)) return "image";
+      if ([".eml", ".msg"].includes(ext)) return "mail";
+      return "";
+    }
+
+    function makeButton(label, item, action) {
+      const button = make("button", "", label);
+      button.type = "button";
+      button.setAttribute("aria-label", `${label} ${item.filename}`);
+      button.addEventListener("click", () => action(item));
+      return button;
+    }
+
+    $("allBtn").addEventListener("click", () => {
+      saveBlob(buildZip(current.items), `${current.stem} - załączniki.zip`);
+    });
+
+    /* ---------- Podgląd obrazu ---------- */
+
+    const imgDialog = $("imgDialog"), imgView = $("imgView");
+    let previewItem = null, previewUrl = "";
+
+    function showPreview(item) {
+      previewItem = item;
+      previewUrl = URL.createObjectURL(new Blob([item.bytes], { type: item.previewMime }));
+      $("imgName").textContent = item.filename;
+      $("imgError").hidden = true;
+      imgView.hidden = false;
+      imgView.alt = `Podgląd pliku ${item.filename}`;
+      imgView.src = previewUrl;
+      imgDialog.showModal();
+    }
+
+    imgView.addEventListener("error", () => {
+      if (!imgDialog.open) return;
+      imgView.hidden = true;
+      $("imgError").hidden = false;
+    });
+    $("imgDownloadBtn").addEventListener("click", () => triggerDownload(previewItem));
+    $("imgCloseBtn").addEventListener("click", () => imgDialog.close());
+    imgDialog.addEventListener("click", (e) => { if (e.target === imgDialog) imgDialog.close(); });   // kliknięcie w tło
+    imgDialog.addEventListener("close", () => {
+      imgView.removeAttribute("src");
+      URL.revokeObjectURL(previewUrl);
+    });
+
+    function make(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    function triggerDownload(item) {
+      saveBlob(new Blob([item.bytes], { type: "application/octet-stream" }), item.filename);
+    }
+
+    function saveBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = make("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    // Archiwum ZIP bez kompresji: przy każdym pliku nagłówek i treść, na końcu spis plików.
+    function buildZip(items) {
+      const now = new Date();
+      const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+      const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+      const files = [], directory = [];
+      let offset = 0, directorySize = 0;
+      for (const { filename, bytes } of items) {
+        const name = new TextEncoder().encode(filename);
+        const size = bytes.byteLength;
+        // 0x0800 = nazwa zapisana w UTF-8 (polskie znaki)
+        const common = [[2, 20], [2, 0x0800], [2, 0], [2, time], [2, date], [4, crc32(bytes)], [4, size], [4, size], [2, name.length], [2, 0]];
+        const local = packLE([[4, 0x04034b50], ...common]);
+        const entry = packLE([[4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]]);
+        files.push(local, name, bytes);
+        directory.push(entry, name);
+        offset += local.length + name.length + size;
+        directorySize += entry.length + name.length;
+      }
+      const end = packLE([[4, 0x06054b50], [2, 0], [2, 0], [2, items.length], [2, items.length], [4, directorySize], [4, offset], [2, 0]]);
+      return new Blob([...files, ...directory, end], { type: "application/zip" });
+    }
+
+    // Zapisuje liczby [liczba bajtów, wartość] od najmłodszego bajtu.
+    function packLE(fields) {
+      const out = [];
+      for (const [size, value] of fields) {
+        for (let i = 0; i < size; i++) out.push((value >>> (8 * i)) & 0xff);
+      }
+      return Uint8Array.from(out);
+    }
+
+    const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+      for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+      return n;
+    });
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function formatSize(n) {
+      const fmt = (v, digits) => v.toLocaleString("pl-PL", { maximumFractionDigits: digits });
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${fmt(n / 1024, 0)} KB`;
+      return `${fmt(n / 1048576, 1)} MB`;
+    }
+
+    function plural(n, one, few, many) {
+      if (n === 1) return one;
+      return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+    }
+
+    /* ---------- Pomocnicze ---------- */
 
     function getTextDirect(el) {
       let out = "";
       for (const node of el.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
-          out += node.textContent || "";
-        }
+        if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) out += node.data;
       }
       return out;
     }
@@ -723,149 +1046,52 @@
 
     function maybeDecodeBase64(text) {
       const clean = text.replace(/\s/g, "");
-      if (clean.length < 64) return null;           // too short to be a real file
-      if (clean.length % 4 !== 0) return null;
-      if (!/^[A-Za-z0-9+/=]+$/.test(clean)) return null;
-      try {
-        return decodeBase64Bytes(clean);
-      } catch {
-        return null;
-      }
+      if (clean.length < 64 || clean.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return null;
+      try { return decodeBase64Bytes(clean); } catch { return null; }
     }
 
     function decodeBase64Bytes(b64) {
-      const clean = b64.replace(/\s/g, "");
-      const bin = atob(clean);
+      const bin = atob(b64.replace(/\s/g, ""));
       const out = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
       return out;
     }
 
-    function triggerDownload(blob, filename) {
-      const a = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    function decodeText(bytes) {
+      if (hasPrefix(bytes, hex("FFFE"))) return new TextDecoder("utf-16le").decode(bytes);
+      if (hasPrefix(bytes, hex("FEFF"))) return new TextDecoder("utf-16be").decode(bytes);
+      return new TextDecoder().decode(bytes);
     }
 
-    function renderResults() {
-      const items = state.extracted;
-      if (!items || !items.length) {
-        resultsEl.hidden = true;
-        resultsEl.innerHTML = "";
-        return;
-      }
-      resultsEl.hidden = false;
-      const rows = items.map((item, idx) => `
-            <tr>
-              <td><span class="pill">${escapeHtml(item.objId)}</span></td>
-              <td><code>${escapeHtml(item.filename)}</code><div class="small">${item.size.toLocaleString()} bytes</div></td>
-              <td>${escapeHtml(item.method)}</td>
-              <td><button class="dl-btn" data-idx="${idx}">Pobierz</button></td>
-            </tr>`).join("");
-      resultsEl.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>Obiekt</th>
-              <th>Plik wyjściowy</th>
-              <th>Metoda rozpoznania</th>
-              <th>Akcja</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-      resultsEl.querySelectorAll(".dl-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const i = parseInt(btn.getAttribute("data-idx"), 10);
-          triggerDownload(items[i].blob, items[i].filename);
-        });
-      });
+    function looksText(bytes) {
+      if (hasPrefix(bytes, hex("FFFE")) || hasPrefix(bytes, hex("FEFF"))) return true;
+      const sample = bytes.subarray(0, 4096);
+      if (sample.includes(0)) return false;
+      // stream: true – litera przecięta na końcu próbki (np. „ą”) nie jest błędem
+      try { new TextDecoder("utf-8", { fatal: true }).decode(sample, { stream: true }); return true; }
+      catch { return false; }
     }
 
-
-    function setStatus(msg) {
-      statusEl.textContent = msg;
+    function latin(bytes, from, to) {
+      return new TextDecoder("latin1").decode(bytes.subarray(from, to));
     }
 
-    function removeFileExtension(name) {
-      const i = name.lastIndexOf(".");
-      return i <= 0 ? name : name.slice(0, i);
-    }
-
-
-    function escapeHtml(s) {
-      return s.replace(/[&<>"']/g, (ch) => (
-        ch === "&" ? "&amp;" :
-        ch === "<" ? "&lt;" :
-        ch === ">" ? "&gt;" :
-        ch === '"' ? "&quot;" : "&#39;"
-      ));
-    }
-
-    function mimeToStdExt(mime) {
-      const map = {
-        "application/javascript": ".js",
-        "text/javascript": ".js",
-        "application/x-7z-compressed": ".7z",
-        "application/x-rar-compressed": ".rar",
-        "application/x-tar": ".tar",
-        "application/gzip": ".gz",
-        "text/markdown": ".md"
-      };
-      return map[mime] || null;
-    }
-
-    function utf16ToUtf8Bytes(bytes, littleEndian) {
-      try {
-        const decoder = new TextDecoder(littleEndian ? "utf-16le" : "utf-16be", { fatal: false });
-        const text = decoder.decode(bytes);
-        return new TextEncoder().encode(text);
-      } catch {
-        return bytes;
-      }
-    }
-
-    function looksUtf8(bytes) {
-      try {
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    function hex(hexString) {
-      if (hexString.startsWith("%")) return ascii(hexString);
-      const clean = hexString.replace(/[^0-9A-Fa-f]/g, "");
-      const out = new Uint8Array(clean.length / 2);
-      for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-      return out;
+    function hex(s) {
+      return Uint8Array.from(s.match(/../g), (h) => parseInt(h, 16));
     }
 
     function ascii(text) {
-      const out = new Uint8Array(text.length);
-      for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
-      return out;
+      return Uint8Array.from(text, (ch) => ch.charCodeAt(0));
     }
 
     function hasPrefix(bytes, prefix) {
-      if (bytes.byteLength < prefix.byteLength) return false;
-      for (let i = 0; i < prefix.byteLength; i++) {
-        if (bytes[i] !== prefix[i]) return false;
-      }
-      return true;
+      return bytes.byteLength >= prefix.byteLength && prefix.every((b, i) => bytes[i] === b);
     }
 
     function bytesEqual(a, b) {
-      if (a.byteLength !== b.byteLength) return false;
-      for (let i = 0; i < a.byteLength; i++) if (a[i] !== b[i]) return false;
-      return true;
+      return a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);
     }
-  </script>
+  
+</script>
 </body>
 </html>
