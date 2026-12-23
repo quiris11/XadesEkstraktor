@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mzz5GZ+S2srnAOZfM8pLZDX+jNiGyA9MUMXuZAHe+1Q='; style-src 'sha256-VmIo5KjzeUHqH5LofZdIrwB+Gl7w/OUClgXini7eU3E='; img-src blob: data: 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YMBBAwE2U/FsBtpjDe+3kknTt5DK+kZPbMeHjMwAgg8='; style-src 'sha256-S+O9FbRa4KmDr1wr5H/gqvubCSQczsbI/Myt2JZ9jkc='; img-src blob: data: 'self'; frame-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ekstraktor załączników (Otaczający XAdES oraz ePismo ePUAP)</title>
   <style>
@@ -177,6 +177,9 @@
     }
     #imgDialog::backdrop { background: rgba(20,21,28,.72); }
     #imgDialog img { display: block; max-width: 100%; max-height: calc(94vh - 90px); margin: 0 auto; }
+    #imgDialog.pdf { width: 94vw; height: 94vh; }
+    #imgDialog.pdf[open] { display: flex; flex-direction: column; }
+    #imgDialog iframe { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--border); border-radius: 7px; background: #fff; }
     .img-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
     #imgName { flex: 1; font-weight: 500; overflow-wrap: anywhere; }
 
@@ -249,7 +252,7 @@
       <button id="imgCloseBtn" type="button">Zamknij</button>
     </div>
     <img id="imgView" alt="">
-    <div id="imgError" class="note warn" hidden>Nie udało się pokazać podglądu. Plik może być uszkodzony, ale nadal można go pobrać.</div>
+    <div id="imgError" class="note warn" hidden></div>
   </dialog>
 
   <script>
@@ -423,9 +426,10 @@
     ]);
     const LOOSE_EXTS = new Set([".doc", ".xls", ".ppt", ".rtf", ".tiff", ".bmp", ".webp"]);
 
-    // Obrazy, które przeglądarka może bezpiecznie pokazać. SVG celowo pominięte.
+    // Pliki, które przeglądarka może bezpiecznie pokazać. SVG i HTML celowo pominięte.
     const PREVIEW_MIME = {
-      ".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp"
+      ".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp",
+      ".pdf": "application/pdf"
     };
 
     const $ = (id) => document.getElementById(id);
@@ -921,32 +925,52 @@
       saveBlob(buildZip(current.items), `${current.stem} - załączniki.zip`);
     });
 
-    /* ---------- Podgląd obrazu ---------- */
+    /* ---------- Podgląd obrazu i PDF ---------- */
 
     const imgDialog = $("imgDialog"), imgView = $("imgView");
-    let previewItem = null, previewUrl = "";
+    let previewItem = null, previewUrl = "", pdfFrame = null;
 
     function showPreview(item) {
+      const isPdf = item.previewMime === "application/pdf";
       previewItem = item;
       previewUrl = URL.createObjectURL(new Blob([item.bytes], { type: item.previewMime }));
       $("imgName").textContent = item.filename;
       $("imgError").hidden = true;
-      imgView.hidden = false;
-      imgView.alt = `Podgląd pliku ${item.filename}`;
-      imgView.src = previewUrl;
+      imgView.hidden = isPdf;
+      imgDialog.classList.toggle("pdf", isPdf && navigator.pdfViewerEnabled !== false);
+      if (!isPdf) {
+        imgView.alt = `Podgląd pliku ${item.filename}`;
+        imgView.src = previewUrl;
+      } else if (navigator.pdfViewerEnabled === false) {
+        showPreviewError("Ta przeglądarka nie pokazuje plików PDF na stronie. Pobierz plik, aby go otworzyć.");
+      } else {
+        // Ramka dostaje zawsze typ application/pdf, więc ukryty w pliku kod HTML się nie uruchomi.
+        pdfFrame = make("iframe");
+        pdfFrame.title = `Podgląd pliku ${item.filename}`;
+        pdfFrame.src = previewUrl;
+        imgDialog.append(pdfFrame);
+      }
       imgDialog.showModal();
     }
 
     imgView.addEventListener("error", () => {
       if (!imgDialog.open) return;
       imgView.hidden = true;
-      $("imgError").hidden = false;
+      showPreviewError("Nie udało się pokazać podglądu. Plik może być uszkodzony, ale nadal można go pobrać.");
     });
+
+    function showPreviewError(text) {
+      $("imgError").textContent = text;
+      $("imgError").hidden = false;
+    }
+
     $("imgDownloadBtn").addEventListener("click", () => triggerDownload(previewItem));
     $("imgCloseBtn").addEventListener("click", () => imgDialog.close());
     imgDialog.addEventListener("click", (e) => { if (e.target === imgDialog) imgDialog.close(); });   // kliknięcie w tło
     imgDialog.addEventListener("close", () => {
       imgView.removeAttribute("src");
+      if (pdfFrame) pdfFrame.remove();
+      pdfFrame = null;
       URL.revokeObjectURL(previewUrl);
     });
 
